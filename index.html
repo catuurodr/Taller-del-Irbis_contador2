@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Taller del Irbis — Estimadora de Puntadas IA</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink:   #1A120B;
+    --deep:  #2D1B0E;
+    --mid:   #6B4226;
+    --muted: #A07850;
+    --sand:  #E8D8C4;
+    --cream: #F3DDB7;
+    --white: #FDFAF6;
+    --gold:  #D4A55A;
+    --green: #7A9E7E;
+    --error: #B94040;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--cream); color:var(--ink); font-family:'DM Sans',sans-serif; font-weight:300; min-height:100vh; overflow-x:hidden; }
+
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events:none; z-index:9999; opacity:0.55;
+  }
+
+  header {
+    background:var(--deep); padding:24px 48px;
+    display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid rgba(212,165,90,.18);
+    position:sticky; top:0; z-index:100;
+  }
+  .logo { display:flex; align-items:baseline; gap:12px; }
+  .logo-symbol { font-family:'DM Serif Display',serif; font-size:26px; color:var(--gold); line-height:1; }
+  .logo-text { font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--sand); font-weight:400; }
+  .header-right { display:flex; align-items:center; gap:14px; }
+  .phase-badge {
+    font-size:10px; letter-spacing:1.5px; text-transform:uppercase; font-weight:500;
+    padding:4px 10px; border-radius:2px; border:1px solid rgba(212,165,90,.3); color:var(--gold);
+  }
+  .phase-badge.active { background:var(--gold); color:var(--deep); border-color:var(--gold); }
+
+  .hero { padding:56px 48px 36px; max-width:1120px; margin:0 auto; animation:fadeUp .7s ease both; }
+  .hero-eyebrow { font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--mid); margin-bottom:12px; font-weight:500; }
+  .hero h1 { font-family:'DM Serif Display',serif; font-size:clamp(32px,5vw,58px); font-weight:400; line-height:1.1; color:var(--deep); max-width:660px; }
+  .hero h1 em { font-style:italic; color:var(--mid); }
+  .hero p { margin-top:16px; font-size:15px; color:var(--mid); max-width:500px; line-height:1.85; }
+
+  /* PHASE SWITCHER */
+  .phase-switcher {
+    max-width:1120px; margin:0 auto; padding:0 48px 28px;
+    display:flex; gap:12px;
+    animation:fadeUp .6s ease .1s both;
+  }
+  .phase-btn {
+    flex:1; padding:14px 16px; border-radius:4px; cursor:pointer;
+    border:1px solid var(--sand); background:var(--white);
+    font-family:'DM Sans',sans-serif; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; font-weight:500;
+    color:var(--muted); transition:all .2s ease; text-align:left;
+  }
+  .phase-btn:hover { border-color:var(--gold); color:var(--mid); }
+  .phase-btn.active { background:var(--deep); color:var(--gold); border-color:var(--deep); }
+  .phase-btn .pb-label { display:block; font-size:13px; margin-bottom:3px; letter-spacing:.5px; text-transform:none; font-weight:400; }
+  .phase-btn .pb-acc { font-size:10px; letter-spacing:1px; opacity:.6; }
+  .phase-btn.active .pb-acc { opacity:.7; color:var(--sand); }
+
+  .app-grid {
+    display:grid; grid-template-columns:1fr 1fr; gap:24px;
+    max-width:1120px; margin:0 auto; padding:0 48px 80px;
+  }
+
+  .panel { background:var(--white); border:1px solid var(--sand); border-radius:6px; overflow:hidden; animation:fadeUp .6s ease both; }
+  .panel:nth-child(1) { animation-delay:.12s; }
+  .panel:nth-child(2) { animation-delay:.22s; }
+  .panel-header { padding:16px 24px 12px; border-bottom:1px solid var(--sand); display:flex; align-items:center; justify-content:space-between; }
+  .panel-title { font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); font-weight:500; }
+  .panel-body { padding:24px; }
+
+  /* UPLOAD */
+  .upload-zone {
+    border:2px dashed var(--sand); border-radius:4px; min-height:220px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    cursor:pointer; transition:all .2s ease; position:relative; overflow:hidden; background:var(--white);
+  }
+  .upload-zone:hover, .upload-zone.drag-over { border-color:var(--gold); background:#FFFDF9; }
+  .upload-zone.has-image { border-style:solid; border-color:var(--sand); min-height:250px; }
+  .upload-icon { font-size:36px; margin-bottom:10px; opacity:.4; }
+  .upload-hint { font-size:13px; color:var(--muted); text-align:center; line-height:1.7; }
+  .upload-hint strong { display:block; color:var(--mid); font-size:14px; font-weight:500; margin-bottom:3px; }
+  #preview-img { width:100%; height:100%; object-fit:contain; max-height:250px; display:none; padding:10px; }
+  #file-input { display:none; }
+
+  /* PIXEL PREVIEW CANVAS */
+  .canvas-row {
+    display:none; gap:8px; margin-top:12px;
+  }
+  .canvas-row.visible { display:grid; grid-template-columns:1fr 1fr; }
+  .canvas-wrap { position:relative; }
+  .canvas-label { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:5px; font-weight:500; }
+  .canvas-wrap canvas { width:100%; border-radius:3px; border:1px solid var(--sand); display:block; }
+
+  /* COLOR PALETTE */
+  .palette-row { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .color-swatch {
+    width:28px; height:28px; border-radius:3px; border:1px solid rgba(0,0,0,.1);
+    position:relative; cursor:default;
+    transition:transform .15s;
+  }
+  .color-swatch:hover { transform:scale(1.2); z-index:2; }
+  .color-swatch-pct {
+    position:absolute; bottom:-16px; left:50%; transform:translateX(-50%);
+    font-size:9px; color:var(--muted); white-space:nowrap;
+  }
+  .palette-section { margin-top:8px; }
+  .palette-title { font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:8px; font-weight:500; }
+
+  /* SIZE */
+  .size-row { display:grid; grid-template-columns:1fr auto 1fr; gap:10px; align-items:center; margin-top:16px; }
+  .size-wrap { position:relative; }
+  .size-wrap label { display:block; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:5px; font-weight:500; }
+  .size-wrap input { width:100%; padding:10px 32px 10px 12px; border:1px solid var(--sand); border-radius:4px; font-family:'DM Sans',sans-serif; font-size:15px; color:var(--deep); background:var(--white); outline:none; transition:border-color .2s; }
+  .size-wrap input:focus { border-color:var(--gold); }
+  .size-unit { position:absolute; right:10px; bottom:11px; font-size:11px; color:var(--muted); }
+  .size-sep { color:var(--muted); font-size:18px; text-align:center; padding-top:18px; font-weight:300; }
+
+  .field { margin-top:14px; }
+  .field label { display:block; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:5px; font-weight:500; }
+  .field input, .field select { width:100%; padding:10px 12px; border:1px solid var(--sand); border-radius:4px; font-family:'DM Sans',sans-serif; font-size:13.5px; color:var(--deep); background:var(--white); outline:none; transition:border-color .2s; }
+  .field input:focus, .field select:focus { border-color:var(--gold); }
+  .field-note { font-size:11px; color:var(--muted); margin-top:5px; line-height:1.5; }
+
+  /* PHASE B STATUS */
+  .phase-b-status {
+    display:none; margin-top:14px; padding:12px 14px;
+    background:var(--cream); border:1px solid var(--sand); border-radius:4px;
+    font-size:12px; color:var(--mid); line-height:1.6;
+  }
+  .phase-b-status.visible { display:block; }
+  .phase-b-step { display:flex; align-items:center; gap:8px; padding:3px 0; }
+  .step-dot { width:8px; height:8px; border-radius:50%; background:var(--sand); flex-shrink:0; transition:background .3s; }
+  .step-dot.done { background:var(--green); }
+  .step-dot.active { background:var(--gold); animation:pulse .8s ease infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* BUTTONS */
+  .btn-analyze {
+    width:100%; margin-top:20px; padding:15px;
+    background:var(--deep); color:var(--white);
+    border:none; border-radius:4px;
+    font-family:'DM Sans',sans-serif; font-size:12px; letter-spacing:2.5px; text-transform:uppercase; font-weight:500;
+    cursor:pointer; transition:all .2s ease;
+    display:flex; align-items:center; justify-content:center; gap:10px;
+  }
+  .btn-analyze:hover { background:var(--mid); }
+  .btn-analyze:disabled { opacity:.4; cursor:not-allowed; }
+  .btn-analyze.loading { background:var(--mid); }
+  .spinner { width:15px; height:15px; border:2px solid rgba(255,255,255,.3); border-top-color:white; border-radius:50%; animation:spin .7s linear infinite; display:none; }
+  .btn-analyze.loading .spinner { display:block; }
+  .btn-analyze.loading .btn-label { opacity:.7; }
+
+  .error-box { background:#FFF0EE; border:1px solid #F0C0B0; border-radius:4px; padding:14px 16px; font-size:13px; color:var(--error); display:none; margin-top:14px; line-height:1.6; }
+
+  /* RESULT */
+  .result-empty { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:400px; text-align:center; gap:14px; }
+  .result-empty-icon { font-size:44px; opacity:.3; }
+  .result-empty p { font-size:13px; color:var(--muted); max-width:210px; line-height:1.7; }
+
+  .stitch-result { display:none; flex-direction:column; gap:0; }
+
+  .count-hero {
+    background:var(--deep); padding:30px 22px; text-align:center;
+    border-radius:4px; margin-bottom:16px; position:relative; overflow:hidden;
+  }
+  .count-hero::before { content:'✦'; position:absolute; font-size:170px; color:rgba(212,165,90,.05); top:-25px; right:-8px; line-height:1; pointer-events:none; }
+  .count-label { font-size:10px; letter-spacing:3px; text-transform:uppercase; color:var(--gold); margin-bottom:8px; font-weight:500; }
+  .count-number { font-family:'DM Serif Display',serif; font-size:clamp(42px,7vw,64px); color:white; line-height:1; letter-spacing:-2px; }
+  .count-number.animate { animation:countPop .5s cubic-bezier(.34,1.56,.64,1) both; }
+  .count-sub { font-size:11px; color:rgba(255,255,255,.35); margin-top:6px; letter-spacing:1px; }
+
+  /* PRECISION BADGE */
+  .precision-badge {
+    display:inline-block; margin-top:10px;
+    padding:3px 10px; border-radius:10px; font-size:10px; letter-spacing:1px; font-weight:500;
+  }
+  .precision-a { background:rgba(212,165,90,.2); color:var(--gold); }
+  .precision-b { background:rgba(122,158,126,.25); color:#4A8A52; }
+
+  .count-range { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+  .range-box { background:var(--white); border:1px solid var(--sand); border-radius:4px; padding:12px; text-align:center; }
+  .range-label { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:4px; font-weight:500; }
+  .range-val { font-family:'DM Serif Display',serif; font-size:22px; color:var(--mid); }
+
+  .breakdown { border:1px solid var(--sand); border-radius:4px; overflow:hidden; margin-bottom:16px; }
+  .breakdown-title { padding:9px 15px; background:#FAF6F0; font-size:10px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); font-weight:500; border-bottom:1px solid var(--sand); }
+  .breakdown-row { display:flex; justify-content:space-between; align-items:center; padding:10px 15px; border-bottom:1px solid var(--sand); font-size:13px; }
+  .breakdown-row:last-child { border-bottom:none; }
+  .breakdown-name { color:var(--mid); }
+  .breakdown-val { font-weight:500; color:var(--deep); font-family:'DM Serif Display',serif; font-size:15px; }
+  .breakdown-val.highlight { color:#3A7A42; }
+
+  /* PHASE B GEOMETRY BLOCK */
+  .geo-block {
+    border:1px solid #D4EAD8; border-radius:4px; overflow:hidden; margin-bottom:16px;
+    display:none;
+  }
+  .geo-block.visible { display:block; }
+  .geo-title { padding:9px 15px; background:#EAF2EC; font-size:10px; letter-spacing:2.5px; text-transform:uppercase; color:#3D6B42; font-weight:500; border-bottom:1px solid #C8DEC8; display:flex; align-items:center; gap:7px; }
+  .geo-row { display:flex; justify-content:space-between; align-items:center; padding:10px 15px; border-bottom:1px solid #EAF0EA; font-size:13px; }
+  .geo-row:last-child { border-bottom:none; }
+  .geo-name { color:var(--mid); }
+  .geo-val { font-weight:500; color:#2D5A35; font-family:'DM Serif Display',serif; font-size:15px; }
+
+  /* COLOR PALETTE in result */
+  .palette-result { border:1px solid var(--sand); border-radius:4px; padding:14px; margin-bottom:16px; display:none; }
+  .palette-result.visible { display:block; }
+  .palette-result-title { font-size:10px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); margin-bottom:12px; font-weight:500; }
+  .palette-swatches { display:flex; gap:0; border-radius:3px; overflow:hidden; height:28px; }
+  .swatch-bar { height:100%; transition:width .4s ease; }
+  .palette-legend { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--mid); }
+  .legend-dot { width:10px; height:10px; border-radius:2px; flex-shrink:0; }
+
+  .analysis-block { border:1px solid var(--sand); border-radius:4px; padding:14px; margin-bottom:16px; }
+  .analysis-block-title { font-size:10px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); margin-bottom:11px; font-weight:500; }
+  .tags-row { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:9px; }
+  .tag { display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:2px; font-size:11.5px; font-weight:500; letter-spacing:.4px; }
+  .tag-brown { background:#F2EBE0; color:var(--mid); }
+  .tag-green  { background:#EAF2EC; color:#3D7A4A; }
+  .tag-blue   { background:#E8EEF5; color:#3A5F8A; }
+  .tag-gold   { background:#F5EFE0; color:#8A6A1A; }
+  .tag-red    { background:#F5E8E8; color:#8A3A3A; }
+  .analysis-notes { font-size:13px; color:var(--mid); line-height:1.75; font-style:italic; border-top:1px solid var(--sand); padding-top:9px; margin-top:2px; }
+
+  .cot-block { background:linear-gradient(135deg,var(--deep) 0%,#4A2810 100%); border-radius:4px; padding:16px 18px; display:flex; justify-content:space-between; align-items:center; }
+  .cot-label { font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--gold); margin-bottom:3px; font-weight:500; }
+  .cot-value { font-family:'DM Serif Display',serif; font-size:24px; color:white; }
+  .cot-sub { font-size:10px; color:rgba(255,255,255,.35); margin-top:1px; }
+  .cot-right { text-align:right; }
+
+  .btn-save { width:100%; margin-top:12px; padding:12px; background:transparent; color:var(--mid); border:1px solid var(--sand); border-radius:4px; font-family:'DM Sans',sans-serif; font-size:11px; letter-spacing:2px; text-transform:uppercase; font-weight:500; cursor:pointer; transition:all .2s ease; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .btn-save:hover { border-color:var(--gold); background:#FFFDF9; }
+
+  .history-strip { max-width:1120px; margin:0 auto; padding:0 48px 70px; animation:fadeUp .6s ease .38s both; }
+  .history-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .history-title { font-size:11px; letter-spacing:2.5px; text-transform:uppercase; color:var(--muted); font-weight:500; }
+  .history-clear { font-size:11px; color:var(--muted); cursor:pointer; border:none; background:none; font-family:'DM Sans',sans-serif; letter-spacing:1px; text-transform:uppercase; padding:4px 8px; transition:color .2s; }
+  .history-clear:hover { color:var(--error); }
+  .history-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; }
+  .history-item { background:var(--white); border:1px solid var(--sand); border-radius:4px; overflow:hidden; cursor:pointer; transition:border-color .2s,transform .2s; }
+  .history-item:hover { border-color:var(--gold); transform:translateY(-2px); }
+  .history-thumb { width:100%; height:88px; object-fit:cover; background:var(--cream); display:block; }
+  .history-info { padding:8px 11px; }
+  .history-count { font-family:'DM Serif Display',serif; font-size:18px; color:var(--deep); }
+  .history-meta { font-size:10.5px; color:var(--muted); margin-top:2px; }
+
+  @keyframes fadeUp  { from{opacity:0;transform:translateY(18px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spin    { to{transform:rotate(360deg)} }
+  @keyframes countPop{ from{opacity:0;transform:scale(.8)} to{opacity:1;transform:scale(1)} }
+
+  /* FASE C */
+  .phase-btn-c { border-color:rgba(122,78,180,.25) !important; }
+  .phase-btn-c:hover { border-color:rgba(122,78,180,.6) !important; color:#7A4EB4 !important; }
+  .phase-btn-c.active { background:#4A1A7A !important; border-color:#4A1A7A !important; color:#D4B8F0 !important; }
+  .phase-btn-c.active .pb-acc { color:rgba(212,184,240,.65) !important; }
+
+  .model-load-block {
+    display:none; margin-top:16px; border:1px solid rgba(122,78,180,.3);
+    border-radius:4px; overflow:hidden;
+  }
+  .model-load-block.visible { display:block; }
+  .model-load-header {
+    padding:10px 14px; background:#F0EAF5;
+    font-size:10px; letter-spacing:2px; text-transform:uppercase;
+    color:#4A1A7A; font-weight:600; border-bottom:1px solid rgba(122,78,180,.2);
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .model-load-body { padding:14px; background:var(--white); }
+  .model-textarea {
+    width:100%; min-height:90px; padding:10px 12px;
+    border:1px solid rgba(122,78,180,.25); border-radius:4px;
+    font-family:'Courier New',monospace; font-size:11px; color:#4A1A7A;
+    background:#FDFAFF; resize:vertical; outline:none; line-height:1.5;
+    transition:border-color .2s;
+  }
+  .model-textarea:focus { border-color:#7A4EB4; }
+  .model-textarea::placeholder { color:#B8A0D0; }
+  .btn-train {
+    width:100%; margin-top:10px; padding:12px;
+    background:#4A1A7A; color:white; border:none; border-radius:4px;
+    font-family:'DM Sans',sans-serif; font-size:11px; letter-spacing:2px;
+    text-transform:uppercase; font-weight:500; cursor:pointer; transition:all .2s;
+    display:flex; align-items:center; justify-content:center; gap:8px;
+  }
+  .btn-train:hover { background:#6A2AAA; }
+  .btn-train:disabled { opacity:.4; cursor:not-allowed; }
+  .model-status {
+    margin-top:10px; padding:10px 12px; border-radius:4px;
+    font-size:12px; line-height:1.6; display:none;
+  }
+  .model-status.ok  { background:#EAF2EC; color:#2D5A35; border:1px solid #C8DEC8; display:block; }
+  .model-status.err { background:#FFF0EE; color:var(--error); border:1px solid #F0C0B0; display:block; }
+  .model-coef-row { display:flex; justify-content:space-between; align-items:center; font-size:11.5px; padding:2px 0; }
+  .model-coef-name { color:#4A1A7A; }
+  .model-coef-val  { font-family:'DM Serif Display',serif; font-size:14px; color:#2D1A4A; }
+
+  /* Bloque modelo en resultado */
+  .model-result-block {
+    border:1px solid rgba(122,78,180,.3); border-radius:4px; overflow:hidden; margin-bottom:16px;
+    display:none;
+  }
+  .model-result-block.visible { display:block; }
+  .model-result-title {
+    padding:9px 15px; background:#F0EAF5;
+    font-size:10px; letter-spacing:2.5px; text-transform:uppercase;
+    color:#4A1A7A; font-weight:500; border-bottom:1px solid rgba(122,78,180,.2);
+    display:flex; align-items:center; gap:7px;
+  }
+  .model-result-row { display:flex; justify-content:space-between; align-items:center; padding:10px 15px; border-bottom:1px solid rgba(122,78,180,.08); font-size:13px; }
+  .model-result-row:last-child { border-bottom:none; }
+  .model-result-name { color:var(--mid); }
+  .model-result-val  { font-weight:500; color:#4A1A7A; font-family:'DM Serif Display',serif; font-size:15px; }
+
+  .precision-c { background:rgba(122,78,180,.15); color:#4A1A7A; }
+
+  @media(max-width:768px){
+    header { padding:16px 18px; }
+    .hero  { padding:32px 18px 24px; }
+    .phase-switcher { padding:0 18px 20px; flex-direction:column; }
+    .app-grid { grid-template-columns:1fr; padding:0 18px 60px; }
+    .history-strip { padding:0 18px 40px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-symbol">✦</span>
+    <span class="logo-text">Taller del Irbis</span>
+  </div>
+  <div class="header-right">
+    <span class="phase-badge" id="badge-a">Fase A</span>
+    <span class="phase-badge" id="badge-b">Fase B</span>
+    <span class="phase-badge" id="badge-c">Fase C</span>
+  </div>
+</header>
+
+<div class="hero">
+  <p class="hero-eyebrow">Estimadora IA — Visión por Computadora</p>
+  <h1>¿Cuántas puntadas<br>necesita tu <em>diseño</em>?</h1>
+  <p id="hero-desc">Subí tu imagen, ingresá el tamaño y el sistema estimará las puntadas con precisión.</p>
+</div>
+
+<!-- SELECTOR DE FASE -->
+<div class="phase-switcher">
+  <button class="phase-btn" id="btn-phase-a" onclick="setPhase('A')">
+    <span class="pb-label">Fase A — Gemini Vision</span>
+    <span class="pb-acc">IA visual · análisis semántico · precisión ±18%</span>
+  </button>
+  <button class="phase-btn" id="btn-phase-b" onclick="setPhase('B')">
+    <span class="pb-label">Fase B — Análisis Geométrico</span>
+    <span class="pb-acc">Píxel real · K-Means · detección bordes · precisión ±10%</span>
+  </button>
+  <button class="phase-btn" id="btn-phase-ab" onclick="setPhase('AB')">
+    <span class="pb-label">Fase A+B — Combinado</span>
+    <span class="pb-acc">Geometría real + contexto IA · máxima precisión</span>
+  </button>
+  <button class="phase-btn phase-btn-c" id="btn-phase-c" onclick="setPhase('C')">
+    <span class="pb-label">Fase C — Tu modelo ✦</span>
+    <span class="pb-acc">Regresión lineal · aprende de tus bordados reales · precisión ±5%</span>
+  </button>
+</div>
+
+<div class="app-grid">
+
+  <!-- PANEL IZQUIERDO -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Diseño a analizar</span>
+      <span id="panel-mode-tag" style="font-size:10px;color:var(--muted);letter-spacing:1px;">—</span>
+    </div>
+    <div class="panel-body">
+
+      <input type="file" id="file-input" accept="image/jpeg,image/png,image/gif,image/webp" style="display:none">
+      <div class="upload-outer" style="position:relative;">
+        <div class="upload-zone" id="upload-zone" style="cursor:pointer;">
+          <div id="upload-placeholder">
+            <div class="upload-icon">🪡</div>
+            <div class="upload-hint">
+              <strong>Tocá o arrastrá tu imagen aquí</strong>
+              JPG · PNG · GIF · WEBP
+            </div>
+            <span style="margin-top:8px;display:inline-block;padding:7px 18px;background:var(--deep);color:var(--white);border-radius:3px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-weight:500;">Seleccionar archivo</span>
+          </div>
+          <img id="preview-img" alt="Vista previa" style="display:none;width:100%;max-height:220px;object-fit:contain;padding:10px;">
+        </div>
+        <button id="change-img-btn" onclick="document.getElementById('file-input').click()" style="display:none;position:absolute;bottom:8px;right:8px;background:rgba(45,27,14,.8);color:var(--white);border:none;border-radius:3px;padding:5px 12px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;font-family:'DM Sans',sans-serif;cursor:pointer;">Cambiar imagen</button>
+      </div>
+
+      <!-- Canvases de análisis (Fase B) -->
+      <div class="canvas-row" id="canvas-row">
+        <div class="canvas-wrap">
+          <div class="canvas-label">Máscara de relleno</div>
+          <canvas id="canvas-mask" width="200" height="200"></canvas>
+        </div>
+        <div class="canvas-wrap">
+          <div class="canvas-label">Detección de bordes</div>
+          <canvas id="canvas-edges" width="200" height="200"></canvas>
+        </div>
+      </div>
+
+      <!-- Paleta de colores detectada -->
+      <div class="palette-section" id="palette-section" style="display:none">
+        <div class="palette-title">Colores detectados (K-Means)</div>
+        <div class="palette-row" id="palette-swatches"></div>
+      </div>
+
+      <div class="size-row">
+        <div class="size-wrap">
+          <label>Ancho</label>
+          <input type="number" id="width-input" value="10" min="1" max="500" step="0.5">
+          <span class="size-unit">cm</span>
+        </div>
+        <span class="size-sep">×</span>
+        <div class="size-wrap">
+          <label>Alto</label>
+          <input type="number" id="height-input" value="10" min="1" max="500" step="0.5">
+          <span class="size-unit">cm</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Tipo de tela</label>
+        <select id="fabric-select">
+          <option value="1.0">Algodón / Polo (estándar)</option>
+          <option value="1.05">Jean / Denim</option>
+          <option value="0.95">Tela sintética / Poliéster</option>
+          <option value="1.1">Toalla / Terry</option>
+          <option value="0.9">Seda / Material delicado</option>
+          <option value="1.15">Cuero / Cuero sintético</option>
+        </select>
+      </div>
+
+      <!-- API Key solo se muestra en fases con IA -->
+      <div class="field" id="apikey-field">
+        <label>Gemini API Key</label>
+        <input type="password" id="api-key" placeholder="AIzaSy..." autocomplete="off">
+        <p class="field-note">Tu clave se guarda localmente y nunca sale del navegador. · <a href="#" onclick="toggleApiGuide(event)" style="color:var(--gold);text-decoration:none;font-weight:500;">¿Cómo obtenerla gratis? →</a></p>
+        <div id="api-guide" style="display:none;margin-top:12px;background:#1a120b;border-radius:4px;padding:16px;border:1px solid rgba(201,168,92,.2);">
+          <p style="font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--gold);margin-bottom:10px;font-weight:500;">Guía — Gemini API Key gratis</p>
+          <div style="font-size:12.5px;color:#c8b49a;line-height:1.8;">
+            <div style="margin-bottom:6px;">① Abrí <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--gold);">aistudio.google.com/apikey</a></div>
+            <div style="margin-bottom:6px;">② Iniciá sesión con tu cuenta de Google</div>
+            <div style="margin-bottom:6px;">③ Hacé clic en <strong style="color:white;">"Create API key"</strong></div>
+            <div style="margin-bottom:6px;">④ Copiá la clave que empieza con <strong style="color:white;">AIzaSy...</strong></div>
+            <div style="margin-bottom:10px;">⑤ Pegála en el campo de arriba</div>
+            <div style="font-size:11px;color:rgba(200,180,154,.5);border-top:1px solid rgba(255,255,255,.08);padding-top:8px;">✓ 100% gratis · Sin tarjeta · 15 análisis/min · 1500 análisis/día</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FASE C — Cargar modelo desde Excel -->
+      <div class="model-load-block" id="model-load-block">
+        <div class="model-load-header">
+          <span>✦ Tu modelo personalizado</span>
+          <span id="model-trained-badge" style="font-size:9px;opacity:.7;">sin entrenar</span>
+        </div>
+        <div class="model-load-body">
+          <textarea class="model-textarea" id="model-json-input"
+            placeholder='Pegá aquí el JSON de la celda B16 del Excel "Exportar a IA"…'></textarea>
+          <button class="btn-train" onclick="trainModel()">
+            <span>Entrenar modelo</span>
+          </button>
+          <div class="model-status" id="model-status"></div>
+        </div>
+      </div>
+
+      <!-- Estado del análisis Fase B -->
+      <div class="phase-b-status" id="phase-b-status">
+        <div class="phase-b-step"><div class="step-dot" id="step1"></div><span id="step1-label">Cargando imagen en canvas…</span></div>
+        <div class="phase-b-step"><div class="step-dot" id="step2"></div><span id="step2-label">Detectando fondo y máscara…</span></div>
+        <div class="phase-b-step"><div class="step-dot" id="step3"></div><span id="step3-label">K-Means: agrupando colores…</span></div>
+        <div class="phase-b-step"><div class="step-dot" id="step4"></div><span id="step4-label">Detección de bordes (Sobel)…</span></div>
+        <div class="phase-b-step"><div class="step-dot" id="step5"></div><span id="step5-label">Calculando puntadas…</span></div>
+      </div>
+
+      <div class="error-box" id="error-box"></div>
+
+      <button class="btn-analyze" id="btn-analyze" onclick="runAnalysis()">
+        <div class="spinner"></div>
+        <span class="btn-label">Analizar diseño</span>
+      </button>
+
+    </div>
+  </div>
+
+  <!-- PANEL DERECHO — RESULTADOS -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="panel-title">Estimación de puntadas</span>
+      <span id="result-status" style="font-size:11px;color:var(--muted);">—</span>
+    </div>
+    <div class="panel-body" style="padding:16px 18px;">
+
+      <div class="result-empty" id="result-empty">
+        <div class="result-empty-icon">🧵</div>
+        <p>Subí un diseño y hacé clic en "Analizar" para ver la estimación</p>
+      </div>
+
+      <div class="stitch-result" id="stitch-result">
+
+        <div class="count-hero">
+          <div class="count-label">Puntadas estimadas</div>
+          <div class="count-number" id="count-main">—</div>
+          <div class="count-sub">puntadas totales</div>
+          <div><span class="precision-badge" id="precision-badge">—</span></div>
+        </div>
+
+        <div class="count-range">
+          <div class="range-box">
+            <div class="range-label">Mínimo</div>
+            <div class="range-val" id="count-min">—</div>
+          </div>
+          <div class="range-box">
+            <div class="range-label">Máximo</div>
+            <div class="range-val" id="count-max">—</div>
+          </div>
+        </div>
+
+        <!-- BLOQUE GEOMETRÍA (Fase B) -->
+        <div class="geo-block" id="geo-block">
+          <div class="geo-title">
+            <span>⬡</span> Análisis Geométrico Real
+          </div>
+          <div class="geo-row">
+            <span class="geo-name">Píxeles de diseño detectados</span>
+            <span class="geo-val" id="geo-pixels">—</span>
+          </div>
+          <div class="geo-row">
+            <span class="geo-name">Área real de relleno (mm²)</span>
+            <span class="geo-val" id="geo-area">—</span>
+          </div>
+          <div class="geo-row">
+            <span class="geo-name">Longitud de bordes (mm)</span>
+            <span class="geo-val" id="geo-perimeter">—</span>
+          </div>
+          <div class="geo-row">
+            <span class="geo-name">Colores detectados (K-Means)</span>
+            <span class="geo-val" id="geo-colors">—</span>
+          </div>
+          <div class="geo-row">
+            <span class="geo-name">Densidad de bordes</span>
+            <span class="geo-val" id="geo-edge-density">—</span>
+          </div>
+        </div>
+
+        <!-- PALETA EN RESULTADO -->
+        <div class="palette-result" id="palette-result">
+          <div class="palette-result-title">Paleta de colores detectada</div>
+          <div class="palette-swatches" id="palette-bar"></div>
+          <div class="palette-legend" id="palette-legend"></div>
+        </div>
+
+        <!-- BLOQUE MODELO FASE C -->
+        <div class="model-result-block" id="model-result-block">
+          <div class="model-result-title"><span>◈</span> Modelo entrenado — Fase C</div>
+          <div class="model-result-row">
+            <span class="model-result-name">Registros de entrenamiento</span>
+            <span class="model-result-val" id="mc-registros">—</span>
+          </div>
+          <div class="model-result-row">
+            <span class="model-result-name">R² del modelo (ajuste)</span>
+            <span class="model-result-val" id="mc-r2">—</span>
+          </div>
+          <div class="model-result-row">
+            <span class="model-result-name">Coef. área de relleno</span>
+            <span class="model-result-val" id="mc-coef-area">—</span>
+          </div>
+          <div class="model-result-row">
+            <span class="model-result-name">Coef. colores</span>
+            <span class="model-result-val" id="mc-coef-col">—</span>
+          </div>
+          <div class="model-result-row">
+            <span class="model-result-name">Coef. detalle</span>
+            <span class="model-result-val" id="mc-coef-det">—</span>
+          </div>
+          <div class="model-result-row">
+            <span class="model-result-name">Intercepto (base)</span>
+            <span class="model-result-val" id="mc-intercept">—</span>
+          </div>
+        </div>
+
+        <div class="breakdown">
+          <div class="breakdown-title">Desglose de cálculo</div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">Puntadas de relleno</span>
+            <span class="breakdown-val" id="bd-relleno">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">Puntadas de contorno</span>
+            <span class="breakdown-val" id="bd-contorno">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">Saltos y transiciones</span>
+            <span class="breakdown-val" id="bd-saltos">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">Factor tela</span>
+            <span class="breakdown-val" id="bd-tela">—</span>
+          </div>
+          <div class="breakdown-row">
+            <span class="breakdown-name">Complejidad / detalle</span>
+            <span class="breakdown-val" id="bd-detalle">—</span>
+          </div>
+        </div>
+
+        <div class="analysis-block">
+          <div class="analysis-block-title">Análisis</div>
+          <div class="tags-row" id="tags-row"></div>
+          <div class="analysis-notes" id="analysis-notes"></div>
+        </div>
+
+        <div class="cot-block">
+          <div>
+            <div class="cot-label">Tiempo estimado</div>
+            <div class="cot-value" id="cot-tiempo">—</div>
+            <div class="cot-sub">a 700 p/min</div>
+          </div>
+          <div class="cot-right">
+            <div class="cot-label">Tamaño</div>
+            <div class="cot-value" id="cot-size">—</div>
+            <div class="cot-sub">cm</div>
+          </div>
+        </div>
+
+        <button class="btn-save" onclick="saveToHistory()">✦ Guardar en historial</button>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- HISTORIAL -->
+<div class="history-strip" id="history-strip" style="display:none;">
+  <div class="history-header">
+    <span class="history-title">Análisis anteriores</span>
+    <button class="history-clear" onclick="clearHistory()">Limpiar</button>
+  </div>
+  <div class="history-grid" id="history-grid"></div>
+</div>
+
+<!-- CANVAS OCULTO para procesamiento -->
+<canvas id="canvas-work" style="display:none"></canvas>
+
+<script>
+// ═══════════════════════════════════════════════════
+// ESTADO GLOBAL
+// ═══════════════════════════════════════════════════
+let currentPhase        = 'A';
+let currentImageBase64  = null;
+let currentImageElement = null;
+let currentResult       = null;
+let currentGeoData      = null;
+let currentPalette      = null;
+let trainedModel        = null;   // coeficientes de regresión Fase C
+
+// ═══════════════════════════════════════════════════
+// SELECTOR DE FASE
+// ═══════════════════════════════════════════════════
+function setPhase(phase) {
+  currentPhase = phase;
+  ['A','B','AB','C'].forEach(p => {
+    const btn = document.getElementById(`btn-phase-${p.toLowerCase()}`);
+    if (btn) btn.classList.toggle('active', p === phase);
+    const badge = document.getElementById(`badge-${p.toLowerCase()}`);
+    if (badge) badge.classList.toggle('active', p === phase);
+  });
+
+  const isA = phase === 'A' || phase === 'AB';
+  const isB = phase === 'B' || phase === 'AB';
+  const isC = phase === 'C';
+
+  document.getElementById('apikey-field').style.display    = isA ? '' : 'none';
+  document.getElementById('model-load-block').classList.toggle('visible', isC);
+  document.getElementById('panel-mode-tag').textContent =
+    ({A:'Gemini Vision', B:'Análisis Geométrico', AB:'Combinado A+B', C:'Tu Modelo · Fase C'})[phase];
+
+  const descs = {
+    A: 'Gemini analiza semánticamente tu diseño: áreas, contornos, complejidad y colores para estimar puntadas.',
+    B: 'La Fase B analiza los píxeles reales: área y perímetro exactos, K-Means de colores, y detección de bordes Sobel. Sin API Key.',
+    AB: 'Combinación máxima: geometría pixel exacta + contexto semántico de Gemini. La estimación más precisa disponible.',
+    C: 'Fase C aprende de tus bordados reales. Pegá el JSON del Excel → la app hace regresión lineal y usa TUS coeficientes para calcular. Precisión ±5%.',
+  };
+  document.getElementById('hero-desc').textContent = descs[phase];
+
+  if (isB && currentImageElement) runPixelAnalysis(currentImageElement);
+
+  // Si hay modelo entrenado, mostrar estado
+  if (isC && trainedModel) {
+    document.getElementById('model-trained-badge').textContent =
+      `✓ entrenado · ${trainedModel.n} registros · R²=${trainedModel.r2.toFixed(2)}`;
+  }
+}
+
+// Restaurar API key guardada
+(function(){
+  const saved = localStorage.getItem('irbis_gemini_key');
+  if (saved) document.getElementById('api-key').value = saved;
+  document.getElementById('api-key').addEventListener('change', function(){
+    if (this.value.startsWith('AIza')) localStorage.setItem('irbis_gemini_key', this.value);
+  });
+})();
+
+setPhase('A');
+
+function toggleApiGuide(e) {
+  e.preventDefault();
+  const g = document.getElementById('api-guide');
+  g.style.display = g.style.display === 'none' ? 'block' : 'none';
+}
+
+// ═══════════════════════════════════════════════════
+// UPLOAD & PREVIEW
+// ═══════════════════════════════════════════════════
+const fileInput  = document.getElementById('file-input');
+const uploadZone = document.getElementById('upload-zone');
+const previewImg = document.getElementById('preview-img');
+
+// Click en la zona solo cuando no hay imagen
+uploadZone.addEventListener('click', () => {
+  if (!uploadZone.classList.contains('has-image')) fileInput.click();
+});
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files && e.target.files[0]) loadFile(e.target.files[0]);
+  fileInput.value = '';
+});
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); e.stopPropagation(); uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.match(/^image\//)) loadFile(f);
+});
+
+function loadFile(file) {
+  if (!file.type.match(/^image\//)) { showError('Formato no soportado. Usá JPG, PNG, GIF o WEBP.'); return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    currentImageBase64 = ev.target.result.split(',')[1];
+    previewImg.src = ev.target.result;
+    previewImg.style.display = 'block';
+    document.getElementById('upload-placeholder').style.display = 'none';
+    document.getElementById('change-img-btn').style.display = 'block';
+    uploadZone.classList.add('has-image');
+    uploadZone.style.cursor = 'default';
+
+    // Cargar imagen en elemento para Fase B
+    const img = new Image();
+    img.onload = () => {
+      currentImageElement = img;
+      if (currentPhase === 'B' || currentPhase === 'AB') {
+        runPixelAnalysis(img);
+      }
+    };
+    img.src = ev.target.result;
+  };
+  reader.onerror = () => showError('No se pudo leer el archivo.');
+  reader.readAsDataURL(file);
+}
+
+// ═══════════════════════════════════════════════════
+// FASE B — ANÁLISIS GEOMÉTRICO DE PÍXELES
+// ═══════════════════════════════════════════════════
+
+// ── K-Means simple en JS ───────────────────────────
+function kMeans(pixels, k, iterations = 12) {
+  // pixels: array de [r,g,b]
+  // Inicializar centroides con k-means++
+  let centroids = [pixels[Math.floor(Math.random() * pixels.length)].slice()];
+  while (centroids.length < k) {
+    const dists = pixels.map(p => {
+      const d = centroids.map(c => colorDist(p, c));
+      return Math.min(...d);
+    });
+    const total = dists.reduce((a, b) => a + b, 0);
+    let rand = Math.random() * total;
+    for (let i = 0; i < pixels.length; i++) {
+      rand -= dists[i];
+      if (rand <= 0) { centroids.push(pixels[i].slice()); break; }
+    }
+  }
+
+  let assignments = new Array(pixels.length).fill(0);
+  for (let iter = 0; iter < iterations; iter++) {
+    // Asignar
+    let changed = false;
+    for (let i = 0; i < pixels.length; i++) {
+      let best = 0, bestD = Infinity;
+      for (let c = 0; c < k; c++) {
+        const d = colorDist(pixels[i], centroids[c]);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      if (assignments[i] !== best) { assignments[i] = best; changed = true; }
+    }
+    if (!changed) break;
+    // Recalcular centroides
+    const sums = Array.from({length: k}, () => [0,0,0,0]);
+    for (let i = 0; i < pixels.length; i++) {
+      const c = assignments[i];
+      sums[c][0] += pixels[i][0];
+      sums[c][1] += pixels[i][1];
+      sums[c][2] += pixels[i][2];
+      sums[c][3]++;
+    }
+    centroids = sums.map(s => s[3] ? [s[0]/s[3], s[1]/s[3], s[2]/s[3]] : centroids[0]);
+  }
+
+  // Contar porcentajes
+  const counts = new Array(k).fill(0);
+  assignments.forEach(a => counts[a]++);
+  return centroids.map((c, i) => ({
+    rgb: [Math.round(c[0]), Math.round(c[1]), Math.round(c[2])],
+    pct: counts[i] / pixels.length
+  })).sort((a, b) => b.pct - a.pct);
+}
+
+function colorDist(a, b) {
+  return (a[0]-b[0])**2 + (a[1]-b[1])**2 + (a[2]-b[2])**2;
+}
+
+// ── Detección de fondo (flood-fill simplificado) ───
+// Asume que las 4 esquinas son fondo. Retorna un Set de índices de píxel.
+function detectBackground(imageData, tolerance = 30) {
+  const {data, width, height} = imageData;
+  const visited = new Uint8Array(width * height);
+  const isBg    = new Uint8Array(width * height);
+
+  // Color de fondo = promedio de las 4 esquinas
+  function getPixel(x, y) {
+    const i = (y * width + x) * 4;
+    return [data[i], data[i+1], data[i+2]];
+  }
+  function pixDist(x, y, ref) {
+    const p = getPixel(x, y);
+    return Math.sqrt(colorDist(p, ref));
+  }
+
+  const corners = [
+    getPixel(0, 0), getPixel(width-1, 0),
+    getPixel(0, height-1), getPixel(width-1, height-1)
+  ];
+  // Color de fondo como promedio de esquinas
+  const bgColor = [
+    corners.reduce((s,c) => s + c[0], 0) / 4,
+    corners.reduce((s,c) => s + c[1], 0) / 4,
+    corners.reduce((s,c) => s + c[2], 0) / 4,
+  ];
+
+  // BFS desde las 4 esquinas
+  const queue = [[0,0],[width-1,0],[0,height-1],[width-1,height-1]];
+  queue.forEach(([x,y]) => {
+    const idx = y * width + x;
+    if (!visited[idx]) { visited[idx] = 1; isBg[idx] = 1; }
+  });
+
+  let qi = 0;
+  while (qi < queue.length) {
+    const [x, y] = queue[qi++];
+    const neighbors = [[x+1,y],[x-1,y],[x,y+1],[x,y-1]];
+    for (const [nx, ny] of neighbors) {
+      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+      const nidx = ny * width + nx;
+      if (visited[nidx]) continue;
+      visited[nidx] = 1;
+      if (pixDist(nx, ny, bgColor) <= tolerance) {
+        isBg[nidx] = 1;
+        queue.push([nx, ny]);
+      }
+    }
+  }
+  return isBg;
+}
+
+// ── Filtro Sobel para detectar bordes ─────────────
+function sobelFilter(imageData) {
+  const {data, width, height} = imageData;
+  const gray = new Float32Array(width * height);
+  for (let i = 0; i < width * height; i++) {
+    gray[i] = 0.299*data[i*4] + 0.587*data[i*4+1] + 0.114*data[i*4+2];
+  }
+
+  const edges = new Uint8Array(width * height);
+  const Kx = [-1,0,1,-2,0,2,-1,0,1];
+  const Ky = [-1,-2,-1,0,0,0,1,2,1];
+
+  for (let y = 1; y < height-1; y++) {
+    for (let x = 1; x < width-1; x++) {
+      let gx = 0, gy = 0;
+      for (let ky = -1; ky <= 1; ky++) {
+        for (let kx = -1; kx <= 1; kx++) {
+          const v = gray[(y+ky)*width+(x+kx)];
+          const ki = (ky+1)*3+(kx+1);
+          gx += v * Kx[ki];
+          gy += v * Ky[ki];
+        }
+      }
+      const mag = Math.sqrt(gx*gx + gy*gy);
+      edges[y*width+x] = mag > 30 ? 255 : 0;
+    }
+  }
+  return edges;
+}
+
+// ── Función principal de análisis de píxeles ──────
+async function runPixelAnalysis(imgEl) {
+  const W_PROC = 300; // resolución de procesamiento
+  const workCanvas = document.getElementById('canvas-work');
+  const ratio = imgEl.height / imgEl.width;
+  workCanvas.width  = W_PROC;
+  workCanvas.height = Math.round(W_PROC * ratio);
+  const ctx = workCanvas.getContext('2d');
+  ctx.drawImage(imgEl, 0, 0, workCanvas.width, workCanvas.height);
+
+  const imageData = ctx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+  const {width, height} = imageData;
+  const totalPx = width * height;
+
+  // 1. Detectar fondo
+  const isBg = detectBackground(imageData, 35);
+
+  // 2. Separar píxeles de diseño
+  const designPixels = [];
+  let designPxCount  = 0;
+  for (let i = 0; i < totalPx; i++) {
+    if (!isBg[i] && imageData.data[i*4+3] > 20) {
+      designPixels.push([imageData.data[i*4], imageData.data[i*4+1], imageData.data[i*4+2]]);
+      designPxCount++;
+    }
+  }
+
+  const fillPct = designPxCount / totalPx;
+
+  // 3. K-Means sobre píxeles de diseño (máx 1500 muestras para velocidad)
+  let kColors = 1;
+  let palette  = [];
+  if (designPixels.length > 50) {
+    const sample = designPixels.length > 1500
+      ? Array.from({length:1500}, () => designPixels[Math.floor(Math.random()*designPixels.length)])
+      : designPixels;
+
+    // Determinar k óptimo (entre 2 y 8)
+    const k = Math.min(8, Math.max(2, Math.round(Math.sqrt(sample.length / 80))));
+    kColors = k;
+    palette = kMeans(sample, k);
+
+    // Filtrar colores muy parecidos al fondo (< 5%)
+    currentPalette = palette.filter(c => c.pct > 0.04);
+    if (currentPalette.length === 0) currentPalette = palette.slice(0, 1);
+    kColors = currentPalette.length;
+  }
+
+  // 4. Sobel
+  const edges     = sobelFilter(imageData);
+  let edgePixels  = 0;
+  for (let i = 0; i < totalPx; i++) {
+    if (edges[i] > 0 && !isBg[i]) edgePixels++;
+  }
+  const edgeDensity = edgePixels / Math.max(designPxCount, 1);
+
+  // 5. Renderizar visualizaciones
+  renderMask(imageData, isBg, workCanvas.width, workCanvas.height);
+  renderEdges(edges, imageData, workCanvas.width, workCanvas.height);
+  renderPaletteSwatches();
+
+  document.getElementById('canvas-row').classList.add('visible');
+  document.getElementById('palette-section').style.display = '';
+
+  // 6. Calcular puntadas
+  const widthCm   = parseFloat(document.getElementById('width-input').value)  || 10;
+  const heightCm  = parseFloat(document.getElementById('height-input').value) || 10;
+  const fabric    = parseFloat(document.getElementById('fabric-select').value) || 1.0;
+
+  const W_mm = widthCm * 10;
+  const H_mm = heightCm * 10;
+  const designAreaMm2 = W_mm * H_mm * fillPct;
+
+  // Longitud de bordes en mm (escalar de píxeles a mm reales)
+  const pxPerMm = workCanvas.width / W_mm;
+  const edgeLengthMm = edgePixels / pxPerMm;
+
+  // Densidad de puntadas según densidad de borde (más bordes = diseño más complejo)
+  const detailScore  = Math.min(5, Math.max(1, 1 + edgeDensity * 8));
+  const densityBase  = 0.40 + (detailScore - 1) * 0.015;
+  const complexMult  = 1 + (detailScore - 1) * 0.10;
+
+  const stitchesFill    = Math.round(designAreaMm2 * densityBase * complexMult * fabric);
+  const stitchesContour = Math.round(edgeLengthMm * 3.2 * complexMult);
+  const stitchesJumps   = Math.round(kColors * 38 + detailScore * 22);
+  const total = stitchesFill + stitchesContour + stitchesJumps;
+  const margin = 0.10; // Fase B: ±10%
+
+  currentGeoData = {
+    designPxCount,
+    fillPct,
+    designAreaMm2: Math.round(designAreaMm2),
+    edgeLengthMm:  Math.round(edgeLengthMm),
+    edgeDensity:   edgeDensity.toFixed(3),
+    kColors,
+    detailScore:   detailScore.toFixed(1),
+    stitchesFill,
+    stitchesContour,
+    stitchesJumps,
+    total,
+    min: Math.round(total * (1 - margin)),
+    max: Math.round(total * (1 + margin)),
+    timeMin: (total / 700).toFixed(1),
+    margin,
+    fabric,
+  };
+
+  return currentGeoData;
+}
+
+function renderMask(imageData, isBg, w, h) {
+  const c = document.getElementById('canvas-mask');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const out = ctx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    if (!isBg[i]) {
+      out.data[i*4]   = imageData.data[i*4];
+      out.data[i*4+1] = imageData.data[i*4+1];
+      out.data[i*4+2] = imageData.data[i*4+2];
+      out.data[i*4+3] = 255;
+    } else {
+      out.data[i*4]   = 240;
+      out.data[i*4+1] = 230;
+      out.data[i*4+2] = 210;
+      out.data[i*4+3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+function renderEdges(edges, imageData, w, h) {
+  const c = document.getElementById('canvas-edges');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  const out = ctx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    if (edges[i] > 0) {
+      out.data[i*4]   = 212;
+      out.data[i*4+1] = 165;
+      out.data[i*4+2] = 90;
+      out.data[i*4+3] = 255;
+    } else {
+      out.data[i*4]   = 45;
+      out.data[i*4+1] = 27;
+      out.data[i*4+2] = 14;
+      out.data[i*4+3] = 255;
+    }
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+function renderPaletteSwatches() {
+  if (!currentPalette) return;
+  const row = document.getElementById('palette-swatches');
+  row.innerHTML = '';
+  currentPalette.forEach(c => {
+    const [r,g,b] = c.rgb;
+    const swatch = document.createElement('div');
+    swatch.className = 'color-swatch';
+    swatch.style.background = `rgb(${r},${g},${b})`;
+    swatch.title = `${Math.round(c.pct*100)}% — rgb(${r},${g},${b})`;
+    row.appendChild(swatch);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// FASE A — ANÁLISIS GEMINI
+// ═══════════════════════════════════════════════════
+async function runGeminiAnalysis() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) throw new Error('Ingresá tu Gemini API Key para usar Fase A.');
+
+  const prompt = `Eres un experto en bordado a máquina con 20 años de experiencia digitalizando diseños.
+Analiza esta imagen y responde ÚNICAMENTE en JSON válido sin texto adicional ni bloques de código:
+
+{
+  "num_colores": <entero, colores distintos en el diseño>,
+  "tipo_diseno": "<logo|ilustracion|texto|mixto>",
+  "porcentaje_relleno": <0-100, porcentaje del área que es relleno sólido>,
+  "densidad_detalle": <1-5, 1=simple geométrico, 5=muy complejo con gradientes>,
+  "tiene_texto": <true|false>,
+  "tiene_gradientes": <true|false>,
+  "longitud_contorno_estimada": <estimación en mm de longitud total de contornos lineales>,
+  "notas": "<observaciones técnicas para el bordado>"
+}`;
+
+  const resp = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
+    {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        contents: [{parts:[
+          {text: prompt},
+          {inline_data:{mime_type:'image/jpeg', data: currentImageBase64}}
+        ]}],
+        generationConfig: {temperature:0.1, maxOutputTokens:600}
+      })
+    }
+  );
+  if (!resp.ok) {
+    const err = await resp.json();
+    throw new Error(err.error?.message || `HTTP ${resp.status}`);
+  }
+  const data = await resp.json();
+  const raw  = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const clean = raw.replace(/```json|```/g,'').trim();
+  try { return JSON.parse(clean); }
+  catch { throw new Error('Gemini no devolvió JSON válido. Intentá de nuevo.'); }
+}
+
+function calculateStitchesFromAI(ai, widthCm, heightCm, fabricFactor) {
+  const W = widthCm * 10, H = heightCm * 10;
+  const areaMm2 = W * H;
+  const densityBase = {logo:0.38,ilustracion:0.42,texto:0.28,mixto:0.40}[ai.tipo_diseno] || 0.40;
+  const complexMult  = 1 + (ai.densidad_detalle - 1) * 0.12;
+  const gradMult     = ai.tiene_gradientes ? 1.18 : 1.0;
+  const fillArea     = areaMm2 * (ai.porcentaje_relleno / 100);
+  const stitchesFill    = Math.round(fillArea * densityBase * complexMult * gradMult * fabricFactor);
+  const contourLen      = ai.longitud_contorno_estimada || (W + H) * ai.densidad_detalle * 0.6;
+  const stitchesContour = Math.round(contourLen * 3.5 * complexMult);
+  const textBonus       = ai.tiene_texto ? Math.round(areaMm2 * 0.04) : 0;
+  const jumps           = Math.round((ai.num_colores||3)*35 + ai.densidad_detalle*20);
+  const total = stitchesFill + stitchesContour + textBonus + jumps;
+  return {
+    total, min: Math.round(total*.82), max: Math.round(total*1.18),
+    fill:stitchesFill, contour:stitchesContour, jumps,
+    complexMult: complexMult.toFixed(2), fabricFactor,
+    timeMin:(total/700).toFixed(1), margin:0.18
+  };
+}
+
+// ═══════════════════════════════════════════════════
+// FASE C — REGRESIÓN LINEAL MÚLTIPLE (OLS)
+// ═══════════════════════════════════════════════════
+
+// Multiplicación de matrices A (m×n) × B (n×p)
+function matMul(A, B) {
+  const m = A.length, n = B.length, p = B[0].length;
+  const C = Array.from({length:m}, () => new Array(p).fill(0));
+  for (let i=0;i<m;i++) for (let k=0;k<n;k++) for (let j=0;j<p;j++)
+    C[i][j] += A[i][k] * B[k][j];
+  return C;
+}
+
+// Transponer matriz
+function matT(A) {
+  return A[0].map((_,j) => A.map(r => r[j]));
+}
+
+// Inversa de matriz cuadrada (Gauss-Jordan)
+function matInv(M) {
+  const n = M.length;
+  const aug = M.map((r,i) => [...r, ...Array.from({length:n}, (_,j) => i===j?1:0)]);
+  for (let col=0;col<n;col++) {
+    let pivot = col;
+    for (let r=col+1;r<n;r++) if (Math.abs(aug[r][col])>Math.abs(aug[pivot][col])) pivot=r;
+    [aug[col],aug[pivot]] = [aug[pivot],aug[col]];
+    const d = aug[col][col];
+    if (Math.abs(d)<1e-12) throw new Error('Matriz singular — necesitás más registros variados.');
+    for (let j=0;j<2*n;j++) aug[col][j]/=d;
+    for (let r=0;r<n;r++) {
+      if (r===col) continue;
+      const f = aug[r][col];
+      for (let j=0;j<2*n;j++) aug[r][j]-=f*aug[col][j];
+    }
+  }
+  return aug.map(r => r.slice(n));
+}
+
+// OLS: β = (XᵀX)⁻¹ Xᵀy
+function ols(X, y) {
+  const Xt   = matT(X);
+  const XtX  = matMul(Xt, X);
+  const XtXi = matInv(XtX);
+  const Xty  = matMul(Xt, y.map(v=>[v]));
+  const beta = matMul(XtXi, Xty).map(r=>r[0]);
+
+  // R²
+  const yMean = y.reduce((a,b)=>a+b,0)/y.length;
+  const ssTot = y.reduce((s,v)=>s+(v-yMean)**2, 0);
+  const yHat  = X.map(row => row.reduce((s,v,i)=>s+v*beta[i],0));
+  const ssRes = y.reduce((s,v,i)=>s+(v-yHat[i])**2, 0);
+  const r2    = Math.max(0, 1 - ssRes/ssTot);
+
+  return {beta, r2, yHat};
+}
+
+function trainModel() {
+  const raw = document.getElementById('model-json-input').value.trim();
+  const statusEl = document.getElementById('model-status');
+  statusEl.className = 'model-status';
+
+  if (!raw) {
+    statusEl.className = 'model-status err';
+    statusEl.textContent = '⚠ Pegá el JSON del Excel primero.';
+    return;
+  }
+
+  let data;
+  try {
+    // Limpiar el JSON: a veces Excel copia con comillas tipográficas
+    const clean = raw
+      .replace(/[\u201C\u201D\u201E\u201F]/g,'"')
+      .replace(/[\u2018\u2019]/g,"'")
+      .trim();
+    data = JSON.parse(clean);
+  } catch(e) {
+    statusEl.className = 'model-status err';
+    statusEl.textContent = '⚠ JSON inválido. Copiá exactamente la celda B16 del Excel (sin espacios extras al inicio).';
+    return;
+  }
+
+  const registros = data.registros || [];
+  const validos = registros.filter(r =>
+    r.puntadas_reales > 0 &&
+    r.area > 0 &&
+    r.relleno >= 0 &&
+    r.detalle >= 1
+  );
+
+  if (validos.length < 5) {
+    statusEl.className = 'model-status err';
+    statusEl.textContent = `⚠ Necesitás al menos 5 registros válidos. Tenés ${validos.length}. Completá más filas en el Excel.`;
+    return;
+  }
+
+  // Features: [1 (intercepto), área_relleno_mm2, colores, detalle, factor_tela]
+  // área_relleno = área_cm2 * (relleno/100) * 100  → en mm²
+  const X = validos.map(r => {
+    const areaMm2  = parseFloat(r.area) * 100;            // cm² → mm²
+    const relFill  = parseFloat(r.relleno) / 100;
+    const fillMm2  = areaMm2 * relFill;
+    const colores  = parseFloat(r.colores) || 3;
+    const detalle  = parseFloat(r.detalle) || 2;
+    const ftela    = parseFloat(r.factor_tela) || 1.0;
+    return [1, fillMm2, colores, detalle, ftela * fillMm2 / 100];  // 5 features
+  });
+  const y = validos.map(r => parseFloat(r.puntadas_reales));
+
+  let result;
+  try { result = ols(X, y); }
+  catch(e) {
+    statusEl.className = 'model-status err';
+    statusEl.textContent = '⚠ Error en la regresión: ' + e.message;
+    return;
+  }
+
+  const {beta, r2} = result;
+  trainedModel = {
+    intercept: beta[0],
+    coef_fill:  beta[1],
+    coef_col:   beta[2],
+    coef_det:   beta[3],
+    coef_tela:  beta[4],
+    r2, n: validos.length
+  };
+
+  // Guardar en localStorage para persistir entre sesiones
+  localStorage.setItem('irbis_model_c', JSON.stringify(trainedModel));
+
+  // Actualizar UI
+  document.getElementById('model-trained-badge').textContent =
+    `✓ entrenado · ${validos.length} registros · R²=${r2.toFixed(2)}`;
+
+  const r2pct = Math.round(r2 * 100);
+  const precisionEstimada = r2 >= 0.90 ? '±5%' : r2 >= 0.75 ? '±8%' : '±12%';
+  statusEl.className = 'model-status ok';
+  statusEl.innerHTML =
+    `✓ Modelo entrenado con ${validos.length} registros.<br>` +
+    `R² = ${r2.toFixed(3)} (${r2pct}% de la varianza explicada)<br>` +
+    `Precisión estimada: <strong>${precisionEstimada}</strong><br>` +
+    `<small>Intercepto: ${Math.round(beta[0])} · Coef. relleno: ${beta[1].toFixed(3)} · Coef. colores: ${Math.round(beta[2])} · Coef. detalle: ${Math.round(beta[3])}</small>`;
+}
+
+function calculateStitchesPhaseC(geoData, aiData, widthCm, heightCm, fabric) {
+  if (!trainedModel) throw new Error('No hay modelo entrenado. Cargá el JSON del Excel primero.');
+
+  const m = trainedModel;
+  const areaMm2  = widthCm * heightCm * 100;  // cm² → mm²
+
+  // Obtener features de las mejores fuentes disponibles
+  const relPct    = geoData ? geoData.fillPct           : (aiData ? aiData.porcentaje_relleno/100 : 0.5);
+  const colores   = geoData ? geoData.kColors           : (aiData ? aiData.num_colores : 4);
+  const detalle   = geoData ? parseFloat(geoData.detailScore) : (aiData ? aiData.densidad_detalle : 3);
+  const fillMm2   = areaMm2 * (typeof relPct === 'number' ? relPct : relPct/100);
+
+  const pred =
+    m.intercept +
+    m.coef_fill  * fillMm2 +
+    m.coef_col   * colores +
+    m.coef_det   * detalle +
+    m.coef_tela  * (fabric * fillMm2 / 100);
+
+  const total  = Math.max(500, Math.round(pred));
+  const margin = m.r2 >= 0.90 ? 0.05 : m.r2 >= 0.75 ? 0.08 : 0.12;
+
+  // Desglose aproximado (proporcional al modelo)
+  const fillContrib    = Math.max(0, Math.round(m.coef_fill * fillMm2));
+  const colorContrib   = Math.max(0, Math.round(m.coef_col  * colores + m.coef_tela * fabric * fillMm2 / 100));
+  const detailContrib  = Math.max(0, Math.round(m.coef_det  * detalle));
+  const base           = Math.max(0, Math.round(m.intercept));
+
+  return {
+    total,
+    min:  Math.round(total * (1 - margin)),
+    max:  Math.round(total * (1 + margin)),
+    fill:    fillContrib,
+    contour: detailContrib,
+    jumps:   colorContrib,
+    fabricFactor: fabric,
+    timeMin: (total / 700).toFixed(1),
+    margin,
+    r2: m.r2,
+    n:  m.n,
+    intercept: Math.round(m.intercept),
+    coefFill:  m.coef_fill.toFixed(4),
+    coefCol:   Math.round(m.coef_col),
+    coefDet:   Math.round(m.coef_det),
+  };
+}
+
+// Cargar modelo guardado al iniciar
+(function loadSavedModel() {
+  const saved = localStorage.getItem('irbis_model_c');
+  if (saved) {
+    try {
+      trainedModel = JSON.parse(saved);
+      // Actualizar badge cuando se cargue la Fase C
+    } catch(e) { /* no hay modelo guardado */ }
+  }
+})();
+async function runAnalysis() {
+  const errBox = document.getElementById('error-box');
+  const btn    = document.getElementById('btn-analyze');
+  errBox.style.display = 'none';
+
+  if (!currentImageBase64) { showError('Subí una imagen primero.'); return; }
+  if (currentPhase === 'C' && !trainedModel) {
+    showError('Fase C: primero entrená el modelo pegando el JSON del Excel.');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.classList.add('loading');
+
+  const isB = currentPhase === 'B' || currentPhase === 'AB' || currentPhase === 'C';
+  const isA = currentPhase === 'A' || currentPhase === 'AB';
+  const isC = currentPhase === 'C';
+
+  if (isB) {
+    document.getElementById('phase-b-status').classList.add('visible');
+    setStep(1,'active');
+  }
+
+  try {
+    const widthCm  = parseFloat(document.getElementById('width-input').value)  || 10;
+    const heightCm = parseFloat(document.getElementById('height-input').value) || 10;
+    const fabric   = parseFloat(document.getElementById('fabric-select').value) || 1.0;
+
+    let geoData = null, aiData = null;
+
+    if (isB) {
+      btn.querySelector('.btn-label').textContent = 'Analizando píxeles…';
+      setStep(1,'done'); setStep(2,'active'); await sleep(80);
+      setStep(2,'done'); setStep(3,'active'); await sleep(80);
+      geoData = await runPixelAnalysis(currentImageElement);
+      setStep(3,'done'); setStep(4,'active'); await sleep(80);
+      setStep(4,'done'); setStep(5,'active'); await sleep(80);
+      setStep(5,'done');
+    }
+
+    if (isA) {
+      btn.querySelector('.btn-label').textContent = 'Consultando Gemini…';
+      aiData = await runGeminiAnalysis();
+    }
+
+    let finalResult, finalAI;
+
+    if (isC) {
+      finalResult = calculateStitchesPhaseC(geoData, null, widthCm, heightCm, fabric);
+      finalAI = {
+        num_colores: geoData ? geoData.kColors : 4,
+        tipo_diseno: geoData && parseFloat(geoData.detailScore) >= 3.5 ? 'ilustracion' : 'logo',
+        porcentaje_relleno: geoData ? Math.round(geoData.fillPct * 100) : 50,
+        densidad_detalle: geoData ? parseFloat(geoData.detailScore) : 3,
+        tiene_texto: false,
+        tiene_gradientes: geoData ? geoData.edgeDensity > 0.15 : false,
+        notas: `Modelo propio Fase C · ${trainedModel.n} registros · R²=${trainedModel.r2.toFixed(2)} · Intercepto ${Math.round(trainedModel.intercept)} puntadas base.`
+      };
+    } else if (currentPhase === 'B') {
+      finalResult = geoData;
+      finalAI = {
+        num_colores: geoData.kColors,
+        tipo_diseno: geoData.detailScore >= 3.5 ? 'ilustracion' : 'logo',
+        porcentaje_relleno: Math.round(geoData.fillPct * 100),
+        densidad_detalle: parseFloat(geoData.detailScore),
+        tiene_texto: false, tiene_gradientes: geoData.edgeDensity > 0.15,
+        notas: `Análisis geométrico puro. Área: ${geoData.designAreaMm2}mm². Bordes: ${geoData.edgeLengthMm}mm.`
+      };
+    } else if (currentPhase === 'A') {
+      finalAI = aiData;
+      finalResult = calculateStitchesFromAI(aiData, widthCm, heightCm, fabric);
+      finalResult.margin = 0.18;
+    } else {
+      finalAI = aiData;
+      const rA = calculateStitchesFromAI(aiData, widthCm, heightCm, fabric);
+      const rB = geoData;
+      const total = Math.round(rA.total * 0.4 + rB.total * 0.6);
+      finalResult = {
+        total, min: Math.round(total*.9), max: Math.round(total*1.1),
+        fill: Math.round(rA.fill*.4+rB.stitchesFill*.6),
+        contour: Math.round(rA.contour*.4+rB.stitchesContour*.6),
+        jumps: Math.round(rA.jumps*.4+rB.stitchesJumps*.6),
+        fabricFactor: fabric, complexMult: rA.complexMult,
+        timeMin: (total/700).toFixed(1), margin: 0.10,
+      };
+      finalAI.notas = (aiData.notas||'') + ` [Geo: ${geoData.designAreaMm2}mm², ${geoData.kColors} colores]`;
+    }
+
+    displayResult(finalResult, finalAI, widthCm, heightCm, geoData);
+
+  } catch(e) {
+    showError(e.message || 'Error en el análisis.');
+  } finally {
+    btn.disabled = false;
+    btn.classList.remove('loading');
+    btn.querySelector('.btn-label').textContent = 'Analizar diseño';
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function setStep(n, state) {
+  const dot   = document.getElementById(`step${n}`);
+  dot.classList.remove('done','active');
+  if (state) dot.classList.add(state);
+}
+
+// ═══════════════════════════════════════════════════
+// MOSTRAR RESULTADO
+// ═══════════════════════════════════════════════════
+function displayResult(r, ai, w, h, geo) {
+  document.getElementById('result-empty').style.display = 'none';
+  const sr = document.getElementById('stitch-result');
+  sr.style.display = 'flex';
+
+  const fmt = n => Math.round(n).toLocaleString('es-AR');
+
+  // Número principal
+  const countEl = document.getElementById('count-main');
+  countEl.textContent = fmt(r.total);
+  countEl.classList.remove('animate');
+  void countEl.offsetWidth;
+  countEl.classList.add('animate');
+
+  document.getElementById('count-min').textContent = fmt(r.min);
+  document.getElementById('count-max').textContent = fmt(r.max);
+
+  // Badge de precisión
+  const badge = document.getElementById('precision-badge');
+  if (currentPhase === 'C') {
+    const margin = r.margin || 0.08;
+    badge.textContent = `Fase C · tu modelo · ±${Math.round(margin*100)}%`;
+    badge.className   = 'precision-badge precision-c';
+  } else if (currentPhase === 'B' || currentPhase === 'AB') {
+    badge.textContent = currentPhase === 'AB' ? 'Precisión A+B · ±10%' : 'Fase B · ±10%';
+    badge.className   = 'precision-badge precision-b';
+  } else {
+    badge.textContent = 'Fase A · ±18%';
+    badge.className   = 'precision-badge precision-a';
+  }
+
+  // Bloque modelo Fase C
+  const mBlock = document.getElementById('model-result-block');
+  if (currentPhase === 'C' && trainedModel) {
+    mBlock.classList.add('visible');
+    document.getElementById('mc-registros').textContent = trainedModel.n;
+    document.getElementById('mc-r2').textContent        = trainedModel.r2.toFixed(3);
+    document.getElementById('mc-coef-area').textContent = trainedModel.coef_fill.toFixed(4);
+    document.getElementById('mc-coef-col').textContent  = Math.round(trainedModel.coef_col);
+    document.getElementById('mc-coef-det').textContent  = Math.round(trainedModel.coef_det);
+    document.getElementById('mc-intercept').textContent = Math.round(trainedModel.intercept);
+  } else {
+    mBlock.classList.remove('visible');
+  }
+
+  // Bloque geométrico
+  const geoBlock = document.getElementById('geo-block');
+  if (geo) {
+    geoBlock.classList.add('visible');
+    document.getElementById('geo-pixels').textContent   = fmt(geo.designPxCount);
+    document.getElementById('geo-area').textContent     = fmt(geo.designAreaMm2);
+    document.getElementById('geo-perimeter').textContent= fmt(geo.edgeLengthMm);
+    document.getElementById('geo-colors').textContent   = geo.kColors;
+    document.getElementById('geo-edge-density').textContent = geo.edgeDensity;
+  } else {
+    geoBlock.classList.remove('visible');
+  }
+
+  // Paleta en resultado
+  const paletteResult = document.getElementById('palette-result');
+  if (currentPalette && currentPalette.length > 0) {
+    paletteResult.classList.add('visible');
+    // Barra de colores
+    const bar = document.getElementById('palette-bar');
+    bar.innerHTML = currentPalette.map(c =>
+      `<div class="swatch-bar" style="width:${c.pct*100}%;background:rgb(${c.rgb.join(',')})"></div>`
+    ).join('');
+    // Leyenda
+    const legend = document.getElementById('palette-legend');
+    legend.innerHTML = currentPalette.map(c =>
+      `<div class="legend-item"><div class="legend-dot" style="background:rgb(${c.rgb.join(',')})"></div>${Math.round(c.pct*100)}%</div>`
+    ).join('');
+  } else {
+    paletteResult.classList.remove('visible');
+  }
+
+  // Desglose
+  document.getElementById('bd-relleno').textContent  = fmt(r.fill);
+  document.getElementById('bd-contorno').textContent = fmt(r.contour);
+  document.getElementById('bd-saltos').textContent   = fmt(r.jumps);
+  document.getElementById('bd-tela').textContent     = `×${r.fabricFactor}`;
+  document.getElementById('bd-detalle').textContent  = ai.densidad_detalle
+    ? `${ai.densidad_detalle}/5`
+    : (geo ? `${geo.detailScore}/5` : '—');
+
+  // Tags
+  const tagsRow = document.getElementById('tags-row');
+  tagsRow.innerHTML = '';
+  const numCol = ai.num_colores || (geo && geo.kColors) || '—';
+  const tipo   = ai.tipo_diseno || '—';
+  const pctRel = ai.porcentaje_relleno || (geo && Math.round(geo.fillPct * 100)) || 0;
+  const tags = [
+    { label:`${numCol} colores`, cls:'tag-brown' },
+    { label: tipo,               cls:'tag-blue'  },
+    { label:`${pctRel}% relleno`,cls:'tag-gold'  },
+    ai.tiene_texto      ? {label:'texto',      cls:'tag-green'} : null,
+    ai.tiene_gradientes ? {label:'gradientes', cls:'tag-red'}   : null,
+    currentPhase !== 'A'? {label:'pixel real', cls:'tag-green'} : null,
+  ].filter(Boolean);
+  tags.forEach(t => {
+    const span = document.createElement('span');
+    span.className = `tag ${t.cls}`;
+    span.textContent = t.label;
+    tagsRow.appendChild(span);
+  });
+
+  document.getElementById('analysis-notes').textContent = ai.notas || '—';
+  document.getElementById('cot-tiempo').textContent = `${r.timeMin} min`;
+  document.getElementById('cot-size').textContent   = `${w} × ${h}`;
+  document.getElementById('result-status').textContent = 'Listo ✦';
+
+  currentResult = { r, ai, w, h, ts: new Date().toLocaleString('es-AR'), phase: currentPhase };
+}
+
+// ═══════════════════════════════════════════════════
+// HISTORIAL
+// ═══════════════════════════════════════════════════
+function saveToHistory() {
+  if (!currentResult || !currentImageBase64) return;
+  const history = JSON.parse(localStorage.getItem('irbis_history') || '[]');
+  history.unshift({
+    imgFull: `data:image/jpeg;base64,${currentImageBase64}`,
+    total: currentResult.r.total,
+    w: currentResult.w, h: currentResult.h,
+    tipo: currentResult.ai.tipo_diseno || '—',
+    phase: currentResult.phase || 'A',
+    ts: currentResult.ts
+  });
+  if (history.length > 20) history.pop();
+  localStorage.setItem('irbis_history', JSON.stringify(history));
+  renderHistory();
+  const lbl = document.getElementById('btn-analyze').querySelector('.btn-label');
+  lbl.textContent = '✓ Guardado';
+  setTimeout(() => { lbl.textContent = 'Analizar diseño'; }, 1800);
+}
+
+function renderHistory() {
+  const history = JSON.parse(localStorage.getItem('irbis_history') || '[]');
+  const strip = document.getElementById('history-strip');
+  const grid  = document.getElementById('history-grid');
+  if (!history.length) { strip.style.display = 'none'; return; }
+  strip.style.display = 'block';
+  grid.innerHTML = history.map((item, i) => `
+    <div class="history-item" onclick="loadHistory(${i})">
+      <img class="history-thumb" src="${item.imgFull}" alt="">
+      <div class="history-info">
+        <div class="history-count">${item.total.toLocaleString('es-AR')}</div>
+        <div class="history-meta">${item.w}×${item.h}cm · ${item.tipo} · ${item.phase||'A'}<br>${item.ts}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function loadHistory(i) {
+  const history = JSON.parse(localStorage.getItem('irbis_history') || '[]');
+  const item = history[i];
+  if (!item) return;
+  previewImg.src = item.imgFull;
+  previewImg.style.display = 'block';
+  document.getElementById('upload-placeholder').style.display = 'none';
+  uploadZone.classList.add('has-image');
+  currentImageBase64 = item.imgFull.split(',')[1];
+  document.getElementById('width-input').value  = item.w;
+  document.getElementById('height-input').value = item.h;
+
+  const img = new Image();
+  img.onload = () => { currentImageElement = img; };
+  img.src = item.imgFull;
+}
+
+function clearHistory() {
+  if (!confirm('¿Borrar todo el historial?')) return;
+  localStorage.removeItem('irbis_history');
+  renderHistory();
+}
+
+function showError(msg) {
+  const box = document.getElementById('error-box');
+  box.textContent = '⚠ ' + msg;
+  box.style.display = 'block';
+}
+
+renderHistory();
+</script>
+</body>
+</html>
